@@ -1,105 +1,110 @@
 # mmWave 60GHz AWR6843AOPEVM — People Tracking
 
-## Instalace
+Live visualizer pro 3D People Tracking demo na TI **AWR6843AOPEVM** (60 GHz mmWave radar s anténami integrovanými v pouzdře). Repo obsahuje **TI firmware**, **CFG soubory** a **Python skripty** pro vykreslení detekovaných osob v reálném čase.
 
-Tři cesty podle prostředí — viz **[INSTALL.md](INSTALL.md)**:
-- **A) Native Linux** (Ubuntu 24.04)
-- **B) Native Windows** — nejjednodušší pro Win kolegu, jen Python + USB driver
-- **C) Docker** — viz `Dockerfile`, vyžaduje USB passthrough
-
-Minimum pro spuštění visualizeru (předpoklad: chip má People Tracking firmware):
-- Python 3.10+ s `pyserial`, `matplotlib`, `numpy`
-- AWR6843AOPEVM přes USB → enumeruje 2 COM porty (Linux: `/dev/ttyUSB0/1`, Win: `COM3/4`)
-- Spustit: `python tracker_visualizer.py`
-
-
-
-## Aktuální stav (záloha pro návrat zpět)
-
-- **Board:** AWR6843AOPEVM Rev G
-- **Firmware na chipu (před změnou):** `xWR64xx MMW Demo 03.05.00.04` (Out-of-Box demo z mmWave SDK 3.5.0.4)
-- **Switch settings pro normální běh (Modular USB + Functional):**
-  - S1 = `0000` (vše OFF) → UART na CP2105, SOP0 a SOP1 pulled down
-  - S2 = `0000` (vše OFF)
-  - S3 = `OFF` (SOP2 pulled down) = Functional mode
-- **Switch pro flashing:** S3 = `ON` (SOP2 pulled up)
-- **USB:** stačí EMULATOR USB port (J5), J1 power-only jen pro vyšší duty cycle
-- **Porty po enumeraci:**
-  - `/dev/ttyUSB0` = CP2105 Enhanced = CLI / config @ 115200 baud
-  - `/dev/ttyUSB1` = CP2105 Standard = data port @ 921600 baud
-
-## Soubory v tomto adresáři
-
-| Soubor | Účel |
-|--------|------|
-| `swru546e.pdf` | TI manuál (HW reference) |
-| `xwr68xx_AOP_profile.cfg` | CFG pro Out-of-Box demo (Best Range Res, 10 fps, ~9 m) |
-| `mmwave_reader.py` | Textový reader — pošle CFG, vypisuje XYZ + SNR do terminálu |
-| `mmwave_visualizer.py` | Live 3D + top-down plot v matplotlib |
-
-## Rychlý test (Out-of-Box demo)
-
-```bash
-# 1) Ověření že chip žije a firmware běží
-python3 -m serial.tools.miniterm /dev/ttyUSB0 115200 --raw
-# Stiskni SW2 (reset). Měl bys vidět: xWR64xx MMW Demo 03.05.00.04 a mmwDemo:/> prompt.
-# Ukončit: Ctrl+] (na CZ klávesnici AltGr+G), nebo zavřít terminál.
-
-# 2) Spustit visualizer (zavři miniterm a stiskni reset boardu)
-cd <repo>
-python3 mmwave_visualizer.py
+```
+┌─────────────── místnost (top-down) ───────────────┐
+│                                                   │
+│       ⬤ #1 ──→ (v=0.4 m/s, range=2.3m)           │
+│                                                   │
+│              ⬤ #2 (stoji)                        │
+│                                                   │
+│  ▲ radar (X=0, Y=0)                               │
+└───────────────────────────────────────────────────┘
 ```
 
-## Flashing — co je potřeba pro výměnu firmwaru
+## Rychlý start
 
-### Krok 1 — stáhnout firmware binary
+```bash
+git clone https://github.com/mont13/mmwave-awr6843aop-tracking.git
+cd mmwave-awr6843aop-tracking
+pip install pyserial matplotlib numpy
+python tracker_visualizer.py    # Linux
+# Windows: python tracker_visualizer.py --cli COM3 --dat COM4
+```
 
-**Pro People Counting demo (rozpoznávání osob, tracking):**
-- TI Resource Explorer: `https://dev.ti.com/tirex/` → vyhledat "people counting IWR6843AOP"
-- Lab: **3D People Counting** nebo **Overhead People Counting**
-- Stáhnout binary: `pplcount_app_xwr68xx_AOP.bin` (nebo podobně podle revize)
+Detail instalace pro Linux/Windows/Docker → **[INSTALL.md](INSTALL.md)**
+Postup pro flashování firmwaru → **[FLASH_INSTRUKCE.md](FLASH_INSTRUKCE.md)**
 
-**Pro návrat zpět na Out-of-Box demo:**
-- TI mmWave SDK 3.5: `https://www.ti.com/tool/MMWAVE-SDK`
-- Linux installer, po instalaci v: `mmwave_sdk_03_05_00_04/packages/ti/demo/xwr68xx/mmw/xwr68xx_AOP_mmw_demo.bin`
+## Hardware setup
 
-Obě stahování vyžadují **TI account** (registrace zdarma).
+**Board:** AWR6843AOPEVM Rev G (60 GHz, 4 RX × 3 TX antenna-on-package)
 
-### Krok 2 — stáhnout flashovací nástroj
+**Switch settings pro běžné použití (Modular USB + Functional):**
+| Switch | Hodnota | Význam |
+|---|---|---|
+| **S1** | `0000` (vše OFF) | UART → CP2105, SOP0+SOP1 pulled down |
+| **S2** | `0000` (vše OFF) | Žádný BT, žádný mux na 60-pin |
+| **S3** | `OFF` | SOP2 pulled down = **Functional mode** (běží firmware) |
 
-- TI UniFlash: `https://www.ti.com/tool/UNIFLASH`
-- Linux installer, ~300 MB
-- Nebo CLI varianta `dslite.sh`
+Pro **flashing** stačí přepnout `S3 = ON` (SOP2 pulled up → bootloader) a stisknout `SW2` (reset).
 
-### Krok 3 — flashnout
+**USB:** stačí jeden kabel do **EMULATOR USB portu (J5)**. J1 (Power Only) je doporučen jen pro vyšší duty cycle.
 
-1. Přepnout **S3 = ON** (Flashing mode, SOP2 pulled up)
-2. Stisknout **SW2 (reset)** — chip naskočí v bootloader módu
-3. V UniFlash:
-   - Device: `IWR6843AOP`
-   - Connection: `Serial Connection`
-   - COM port: `/dev/ttyUSB0`
-   - Vybrat `.bin` soubor
-   - Klik `Load Image`
-4. Po dokončení: **S3 = OFF**, **SW2 reset**
-5. Otestovat: `python3 -m serial.tools.miniterm /dev/ttyUSB0 115200 --raw` + reset → uvidíš banner nového dema
+**Po enumeraci se objeví 2 porty:**
+- `/dev/ttyUSB0` (Linux) / `COMx` (Win) = CP2105 **Enhanced** = CLI/config @ **115200 baud**
+- `/dev/ttyUSB1` (Linux) / `COMy` (Win) = CP2105 **Standard** = data port @ **921600 baud**
 
-## Co mmWave radar reálně umí (očekávání)
+## Obsah repa
+
+| Soubor | Účel |
+|---|---|
+| **`firmware/3D_people_track_6843_and_6843AOP.bin`** | TI 3D People Tracking firmware (z `git.ti.com/git/mmwave_radar/mmwave_ti_ros.git`) |
+| `firmware/xwr64xxAOP_(6843AOP)_mmw_demo.bin` | TI Out-of-Box demo (pro návrat) |
+| `firmware/*.bin` | Další TI demos (xwr14xx, 16xx, 18xx, small obstacle) |
+| **`cfg/6843AOP_Tracking.cfg`** | Hlavní CFG pro People Tracking |
+| **`cfg/6843AOP_Tracking_Strict.cfg`** | Přísnější tracker (filtruje falešné z odrazů) |
+| `cfg/6843AOP_FineMotion.cfg` | Detekuje i drobné pohyby (dýchání) |
+| `cfg/6843AOP_StaticTracking.cfg` | Včetně statických objektů |
+| `cfg/6843AOP_Standard.cfg` | Raw point cloud bez trackeru |
+| `cfg/AOP_3d_Tracking.cfg` | 3D tracking, alternativní config |
+| `xwr68xx_AOP_profile.cfg` | Out-of-Box CFG (best range res, 10 fps) |
+| **`tracker_visualizer.py`** | Live visualizer pro People Tracking (target list, ID, trasy) |
+| `mmwave_visualizer.py` | Visualizer pro Out-of-Box demo (raw point cloud) |
+| `mmwave_reader.py` | Textový reader (debug — výpis XYZ + SNR v terminálu) |
+| `Dockerfile` | Reprodukovatelné prostředí |
+| `swru546e.pdf` | TI manuál (HW reference, viz níže) |
+
+## TI manuál (swru546e.pdf)
+
+Pro AWR6843AOPEVM Rev G jsou v PDF nejdůležitější:
+- **Kapitola 4.6 — Switch Settings** — pinout a popis S1/S2/S3 (SOP0/1/2)
+- **Kapitola 4.7 — Muxing Scheme** — kam jde UART, SPI, CAN (S1.1, S2.1, S2.3)
+- **Kapitola 4.7.1 — SOP Configuration** — flashing vs functional vs MMWAVEICBOOST mode (tabulka 4-3)
+- **Figure 4-12** — vizuální guide pro Modular USB mode (S1.x=OFF, S2.x=OFF, S3=OFF/ON)
+
+TI produktová stránka navíc potvrzuje, že AWR6843AOPEVM **podporuje point-cloud data přes USB** a **single USB cable for power and data** (jeden kabel stačí pro běžné použití).
+
+## Co mmWave radar reálně umí
 
 **Umí:**
-- Detekovat přítomnost objektů (point cloud)
-- Měřit vzdálenost (±4 cm), rychlost (doppler ±0.13 m/s), úhel (±60° azimuth/elevation FOV)
+- Detekovat přítomnost a počet objektů (point cloud + tracker)
+- Měřit vzdálenost (±4 cm), rychlost (doppler ±0.13 m/s), úhel (±50° FOV s tímto CFG)
 - Funguje ve tmě, mlze, kouři, dešti
 
 **NEumí:**
 - Obrys / siluetu osoby jako kamera (body jsou řídké, ne souvislá kontura)
-- Identifikaci konkrétní osoby
+- Identifikaci konkrétní osoby (kdo to je)
 - Detaily obličeje / oblečení
 
-**Realistické TI demos pro AOPEVM:**
-- **Out-of-Box demo** — raw point cloud (aktuální)
-- **People Counting** — clustering + tracking + ID osob na mapě
-- **3D People Counting** — to samé v 3D
-- **Vital Signs** — měření dechu/tepu z odrazu hrudníku (1-2 m)
-- **Gesture Recognition** — detekce gest rukou
-- **Fall Detection** — detekce pádu (pokles Z souřadnice)
+**S firmware v tomto repu uvidíš:**
+- ID číslo každé sledované osoby (#1, #2, …)
+- Pozici (X, Y, Z) v rámci `boundaryBox -1.8 1.8 0.2 6.5 0.0 2.0` (X×Y×Z v metrech)
+- Vektor pohybu + trasu kudy šel
+- Výškový sloupec (od `minZ` do `maxZ` z TLV 1012)
+
+## Tipy na dobré detekce
+
+1. **Postav radar napevno** (na stůl / trojnožku), anténa (černá ploška) kolmo dopředu
+2. **Vyklid prostor** 0–7 m před radarem od kovových objektů (monitor, notebook)
+3. **Stoj 1.5–3 m před ním** ve směru Y (vpřed od antény)
+4. Tracker potřebuje **2–3 sekundy** na "lock-in"
+5. Pokud vidíš moc falešných tracků, zkus `cfg/6843AOP_Tracking_Strict.cfg`
+
+## Licence firmwaru
+
+Binary v `firmware/` jsou převzaty z TI veřejného git repa:
+```
+https://git.ti.com/git/mmwave_radar/mmwave_ti_ros.git
+```
+Copyright (C) Texas Instruments Incorporated. Použití podléhá TI mmWave SDK License.
