@@ -1,0 +1,27 @@
+# Playwright browser profile (TI session cookies - NIKDY na GitHub)
+.cache/
+playwright-ti/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Lokální logy
+*.log
+*.tmp
+
+# Velký TI manual PDF - volitelně (uncomment pokud nechces v repo)
+# swru546e.pdf

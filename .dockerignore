@@ -1,0 +1,10 @@
+old/
+.git/
+.cache/
+__pycache__/
+*.pyc
+.gitignore
+.dockerignore
+Dockerfile
+ti_downloader.py
+dl_radar_toolbox.py
